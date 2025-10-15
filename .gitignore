@@ -1,0 +1,35 @@
+# Logs
+*.log
+logs/
+
+# Results
+results/
+
+# Binary files
+*.exe
+*.dll
+*.so
+*.dylib
+*.bin
+*.csv
+*.bin.sig 
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
