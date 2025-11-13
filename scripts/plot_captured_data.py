@@ -7,7 +7,6 @@
 
 import os
 import glob
-import time
 import sys
 import numpy as np
 import matplotlib.pyplot as plt
@@ -72,7 +71,7 @@ def main():
 
     
     try:
-        # Find the most recent data file
+        # Find the data file
         stream_data_dir = "stream_data"
         if not os.path.exists(stream_data_dir):
             raise Exception(f"Stream data directory '{stream_data_dir}' not found")
@@ -89,122 +88,65 @@ def main():
         if not data_files:
             raise Exception(f"No {data_type} data files found")
         
-        previous_file = max(data_files, key=os.path.getmtime)
-        print(f"Starting real-time plot monitoring for {data_type} data")
+        # Use specific file if provided, otherwise use most recent
+        if filename:
+            current_file = filename
+        else:
+            current_file = max(data_files, key=os.path.getmtime)
         
-        # Initialize the plot
-        plt.ion()  # Turn on interactive mode
+        print(f"Plotting {data_type} data from: {os.path.basename(current_file)}")
+        
+        # Read and process data
+        if data_type == DATA_TYPES[1]:
+            data_values = read_unconditioned_data(current_file)
+        else:
+            data_values = read_conditioned_data(current_file)
+        
+        if len(data_values) == 0:
+            raise Exception("No data values found in file")
+        
+        # Create sample axis
+        sample_axis = np.arange(len(data_values))
+        
+        # Create the plot
         fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(16, 12))
-        fig.suptitle(f'Real-time {data_label} Monitor', fontsize=14)
+        fig.suptitle(f'{data_label} plot - {os.path.basename(current_file)}', fontsize=14)
         
-        last_file_time = 0
-        last_file_size = 0
+        # Plot time series
+        ax1.plot(sample_axis, data_values, 'b-', linewidth=0.5, alpha=0.8)
+        ax1.set_title(f'{data_label} Stream')
+        ax1.set_xlabel('Sample Number')
+        ax1.set_ylabel(y_label)
+        ax1.grid(True, alpha=0.3)
         
-        try:
-            while True:
-                # Process matplotlib events to keep window responsive
-                plt.pause(0.01)  # This processes events and keeps window alive
-                
-                # Find latest data file
-                if data_type == DATA_TYPES[1]:
-                    data_files = glob.glob(os.path.join(stream_data_dir, "unconditioned_raw_data_*.bin"))
-                else:
-                    data_files = glob.glob(os.path.join(stream_data_dir, "conditioned_data_*.bin"))
-                
-                if not data_files:
-                    time.sleep(1)
-                    continue
-                
-                # Use specific file if provided, otherwise use most recent
-                if filename:
-                    current_file = filename
-                else:
-                    current_file = max(data_files, key=os.path.getmtime)
-                current_file_time = os.path.getmtime(current_file)
-                current_file_size = os.path.getsize(current_file)
-                
-                # Check if file has been updated
-                if (current_file != previous_file or 
-                    current_file_time > last_file_time or 
-                    current_file_size != last_file_size):
-                    
-                    # Read and process data
-                    try:
-                        if data_type == DATA_TYPES[1]:
-                            data_values = read_unconditioned_data(current_file)
-                        else:
-                            data_values = read_conditioned_data(current_file)
-                        
-                        if len(data_values) == 0:
-                            time.sleep(0.5)
-                            continue
-                        
-                        # Create sample axis
-                        sample_axis = np.arange(len(data_values))
-                        
-                        # Clear and update plots
-                        ax1.clear()
-                        ax2.clear()
-                        
-                        # Plot time series
-                        ax1.plot(sample_axis, data_values, 'b-', linewidth=0.5, alpha=0.8)
-                        ax1.set_title(f'{data_label} Stream - {os.path.basename(current_file)}')
-                        ax1.set_xlabel('Sample Number')
-                        ax1.set_ylabel(y_label)
-                        ax1.grid(True, alpha=0.3)
-                        
-                        # Add statistics
-                        stats_text = f'Samples: {len(data_values):,}\n'
-                        stats_text += f'Mean: {np.mean(data_values):.0f}\n'
-                        stats_text += f'Std: {np.std(data_values):.0f}\n'
-                        stats_text += f'Min: {np.min(data_values)}\n'
-                        stats_text += f'Max: {np.max(data_values)}'
-                        
-                        ax1.text(0.02, 0.98, stats_text, transform=ax1.transAxes, 
-                                verticalalignment='top', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
-                        
-                        # Plot histogram
-                        ax2.hist(data_values, bins=256, alpha=0.7, color='green', edgecolor='black')
-                        ax2.set_title(f'{data_label} Value Distribution')
-                        ax2.set_xlabel(y_label)
-                        ax2.set_ylabel('Frequency')
-                        ax2.grid(True, alpha=0.3)
-                        
-                        ax2.text(0.02, 0.98, f'Unique Values: {len(np.unique(data_values))}', 
-                                transform=ax2.transAxes, verticalalignment='top', 
-                                bbox=dict(boxstyle='round', facecolor='lightgreen', alpha=0.8))
-                        
-                        plt.tight_layout()
-                        fig.canvas.draw()
-                        fig.canvas.flush_events()
-                        
-                        # Update tracking variables
-                        previous_file = current_file
-                        last_file_time = current_file_time
-                        last_file_size = current_file_size
-                    
-                    except Exception as e:
-                        print(f"Error reading file: {e}")
-                        time.sleep(1)
-                        continue
-                
-                # Check if window is still open
-                if not plt.get_fignums():
-                    print("Plot window closed, exiting...")
-                    break
-                
-                # Small delay to prevent excessive CPU usage
-                time.sleep(1)
-                
-        except KeyboardInterrupt:
-            print("Interrupted by user")
-        except Exception as e:
-            print(f"Error in monitoring loop: {e}")
-        finally:
-            plt.ioff()  # Turn off interactive mode
-            plt.close('all')
+        # Add statistics
+        stats_text = f'Samples: {len(data_values):,}\n'
+        stats_text += f'Mean: {np.mean(data_values):.0f}\n'
+        stats_text += f'Std: {np.std(data_values):.0f}\n'
+        stats_text += f'Min: {np.min(data_values)}\n'
+        stats_text += f'Max: {np.max(data_values)}'
         
-        print("Real-time monitoring stopped")
+        ax1.text(0.02, 0.98, stats_text, transform=ax1.transAxes, 
+                verticalalignment='top', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+        
+        # Plot histogram
+        if data_type == DATA_TYPES[0]:
+            ax2.hist(data_values, bins=256, alpha=0.7, color='green', edgecolor='black')
+        else:
+            ax2.hist(data_values, bins=0x3fff, alpha=0.7, color='yellow', edgecolor='black')
+        ax2.set_title(f'{data_label} Value Distribution')
+        ax2.set_xlabel(y_label)
+        ax2.set_ylabel('Frequency')
+        ax2.grid(True, alpha=0.3)
+        
+        ax2.text(0.02, 0.98, f'Unique Values: {len(np.unique(data_values))}', 
+                transform=ax2.transAxes, verticalalignment='top', 
+                bbox=dict(boxstyle='round', facecolor='lightgreen', alpha=0.8))
+        
+        plt.tight_layout()
+        plt.show()
+        
+        print("Plot completed successfully")
         
     except Exception as e:
         print(f"Error: {str(e)}")

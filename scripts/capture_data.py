@@ -9,7 +9,7 @@ from datetime import datetime
 from common.utils import parse_arguments, create_serial_connection, send_command, cleanup_serial, get_next_line
 
 # Configuration - Change these variables as needed
-TOTAL_CAPTURE_SIZE = 1000000  # Total samples to capture 
+TOTAL_CAPTURE_SIZE = 10000000  # Total samples to capture 
 CHUNK_SIZE = 10000  # Number of samples to request in each chunk
 MAX_ERROR_COUNT = 30 # Number of errors to tolerate before stopping
 
