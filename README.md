@@ -85,6 +85,16 @@ python scripts/plot_captured_data.py <data_type> [filename]
     - Real-time monitoring with automatic file updates
     - Interactive plotting with matplotlib
 
+- **`firmware_update.py`**: Update firmware on the SparQ SOM module
+  - **Usage**: `python scripts/firmware_update.py --com-port <com_port> --firmware <firmware_file> --signature <signature_file>`
+  - **Arguments**:
+    - `--com-port`: Serial port (e.g., COM3 on Windows, /dev/ttyUSB0 on Linux)
+    - `--firmware`: Path to firmware binary file
+    - `--signature`: Path to signature file
+  - **Examples**:
+    - `python scripts/firmware_update.py --com-port COM3 --firmware firmware.bin --signature signature.bin`
+    - `python scripts/firmware_update.py --com-port /dev/ttyUSB0 --firmware app.bin --signature sig.bin`
+
 ### 4. Configuration
 Most scripts use command line arguments for configuration, but some parameters can still be modified in the script files:
 
