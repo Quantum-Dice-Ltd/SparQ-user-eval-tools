@@ -91,8 +91,20 @@ def send_fw_write(serial_conn, current_address, data, chunk_size=32):
     print("✓ Firmware data written successfully")
     return True
 
-def send_fw_complete(serial_conn, firmware_data, signature_data):
-    """Send fw-complete command with total size, firmware CRC, signature data, and signature CRC"""
+def read_security_version(firmware_path, explicit_version=None):
+    """Read security_version from --security-version or companion .ver file"""
+    if explicit_version is not None:
+        return explicit_version
+    ver_path = firmware_path + ".ver"
+    if os.path.exists(ver_path):
+        with open(ver_path, 'r') as f:
+            return int(f.read().strip(), 0)
+    print(f"Error: security version not provided and {ver_path} not found")
+    print("Re-sign firmware with updated sign_firmware.py, or pass --security-version")
+    return None
+
+def send_fw_complete(serial_conn, firmware_data, signature_data, security_version):
+    """Send fw-complete with size, CRCs, signature, and security_version"""
     print("Step 3: Completing firmware download...")
 
     firmware_size = len(firmware_data)
@@ -106,7 +118,7 @@ def send_fw_complete(serial_conn, firmware_data, signature_data):
     # Convert signature data to hex string
     signature_hex = ''.join(f'{b:02x}' for b in signature_data)
     
-    command = f"fw-complete {firmware_size} {hex(firmware_crc)} {signature_hex} {hex(signature_crc)}"
+    command = f"fw-complete {firmware_size} {hex(firmware_crc)} {signature_hex} {hex(signature_crc)} {security_version}"
     send_command(serial_conn, command)
     response = get_all_lines_until(serial_conn)
     
@@ -133,6 +145,8 @@ def main():
     parser.add_argument('--com-port', required=True, help='COM port (e.g., COM3 on Windows, /dev/ttyUSB0 on Linux)')
     parser.add_argument('--firmware', required=True, help='Path to firmware binary file')
     parser.add_argument('--signature', required=True, help='Path to signature file')
+    parser.add_argument('--security-version', type=lambda x: int(x, 0), default=None,
+                        help='Security version uint32 (default: read from <firmware>.ver)')
     
     args = parser.parse_args()
     
@@ -152,12 +166,17 @@ def main():
     if firmware_data is None or signature_data is None:
         return False
     
+    security_version = read_security_version(args.firmware, args.security_version)
+    if security_version is None:
+        return False
+    
     # Validate firmware size
     if not validate_firmware_size(len(firmware_data)):
         return False
     
     print(f"Firmware size: {len(firmware_data)} bytes")
     print(f"Signature size: {len(signature_data)} bytes")
+    print(f"Security version: {security_version} (0x{security_version:08X})")
     # print(f"CRC: 0x{calculate_crc(firmware_data):08x}")
     
     # Create serial connection
@@ -179,7 +198,7 @@ def main():
             return False
         
         # Step 3: Complete firmware download
-        if not send_fw_complete(serial_conn, firmware_data, signature_data):
+        if not send_fw_complete(serial_conn, firmware_data, signature_data, security_version):
             return False
         
         print("\n" + "="*60)
@@ -187,6 +206,7 @@ def main():
         print("="*60)
         print(f"✓ Firmware size: {len(firmware_data)} bytes")
         print(f"✓ Signature size: {len(signature_data)} bytes")
+        print(f"✓ Security version: {security_version}")
         print("\nThe device will install the firmware on next boot.")
         print("="*60)
         
